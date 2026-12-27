@@ -29,7 +29,6 @@ public class Comandos {
 
     public static void executar(Context ctx, String comando, Callback cb) {
         String c = normalizar(comando);
-
         if (c.contains("que horas") || c.equals("horas")) {
             cb.responder("São " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date()) + ".");
             return;
@@ -40,13 +39,11 @@ public class Comandos {
             return;
         }
         if (c.startsWith("abre ") || c.startsWith("abrir ")) {
-            String nome = c.replaceFirst("^(abre|abrir) ", "").trim();
-            abrirApp(ctx, nome, cb);
+            abrirApp(ctx, c.replaceFirst("^(abre|abrir) ", "").trim(), cb);
             return;
         }
-        if (c.startsWith("liga ") || c.startsWith("ligar ") || c.startsWith("telefona ")) {
-            String nome = c.replaceFirst("^(liga|ligar|telefona)( para| ao| a)? ", "").trim();
-            ligar(ctx, nome, cb);
+        if (c.startsWith("liga ") || c.startsWith("ligar ")) {
+            ligar(ctx, c.replaceFirst("^(liga|ligar)( para| ao| a)? ", "").trim(), cb);
             return;
         }
         if (c.contains("o teu nome") || c.contains("quem es")) {
@@ -58,12 +55,11 @@ public class Comandos {
 
     private static void abrirApp(Context ctx, String nome, Callback cb) {
         PackageManager pm = ctx.getPackageManager();
-        String alvo = normalizar(nome);
         Intent abrir = null;
         String nomeReal = null;
         for (android.content.pm.ApplicationInfo app : pm.getInstalledApplications(0)) {
             String rotulo = pm.getApplicationLabel(app).toString();
-            if (normalizar(rotulo).contains(alvo)) {
+            if (normalizar(rotulo).contains(normalizar(nome))) {
                 abrir = pm.getLaunchIntentForPackage(app.packageName);
                 nomeReal = rotulo;
                 if (abrir != null) break;
@@ -77,7 +73,6 @@ public class Comandos {
             cb.responder("A abrir " + nomeReal + ".");
         }
     }
-
     private static void ligar(Context ctx, String nome, Callback cb) {
         String numero = null;
         String nomeReal = null;
@@ -104,10 +99,4 @@ public class Comandos {
         }
         if (numero == null) {
             cb.responder("Não encontrei " + nome + " nos contactos.");
-            return;
-        }
-        try {
-            Intent chamada = new Intent(Intent.ACTION_CALL,
-                    Uri.parse("tel:" + numero.replace(" ", "")));
-            chamada.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(ch
+           
