@@ -4,8 +4,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -25,12 +27,15 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private TextView texto;
+    private Button botaoEscuta;
     private TextToSpeech voz;
     private SpeechRecognizer ouvido;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("luna", MODE_PRIVATE);
 
         LinearLayout tela = new LinearLayout(this);
         tela.setOrientation(LinearLayout.VERTICAL);
@@ -50,7 +55,7 @@ public class MainActivity extends Activity {
         tela.addView(credito);
 
         texto = new TextView(this);
-        texto.setText("\nToca em Falar e diz alguma coisa.\n");
+        texto.setText("\nToca em Falar, ou ativa a escuta e diz \"Luna\".\n");
         texto.setTextSize(18);
         texto.setGravity(Gravity.CENTER);
         tela.addView(texto);
@@ -61,11 +66,17 @@ public class MainActivity extends Activity {
         falar.setOnClickListener(v -> ouvir());
         tela.addView(falar);
 
+        botaoEscuta = new Button(this);
+        botaoEscuta.setTextSize(18);
+        atualizarBotaoEscuta();
+        botaoEscuta.setOnClickListener(v -> alternarEscuta());
+        tela.addView(botaoEscuta);
+
         Button sobre = new Button(this);
         sobre.setText("Sobre");
         sobre.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Sobre")
-                .setMessage("Luna\nAssistente pessoal por voz\n\nVersão 1.0\nCriado por Saímon")
+                .setMessage("Luna\nAssistente pessoal por voz\n\nVersão 1.1\nCriado por Saímon")
                 .setPositiveButton("Fechar", null)
                 .show());
         tela.addView(sobre);
@@ -76,12 +87,41 @@ public class MainActivity extends Activity {
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
         }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+        }
 
         voz = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 voz.setLanguage(new Locale("pt", "PT"));
             }
         });
+    }
+
+    private void atualizarBotaoEscuta() {
+        boolean ligada = prefs.getBoolean("escuta", false);
+        botaoEscuta.setText(ligada ? "Desativar escuta \"Luna\"" : "Ativar escuta \"Luna\"");
+    }
+
+    private void alternarEscuta() {
+        boolean ligada = prefs.getBoolean("escuta", false);
+        Intent servico = new Intent(this, EscutaService.class);
+        if (ligada) {
+            stopService(servico);
+            prefs.edit().putBoolean("escuta", false).apply();
+            texto.setText("Escuta desativada.");
+        } else {
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(servico);
+            } else {
+                startService(servico);
+            }
+            prefs.edit().putBoolean("escuta", true).apply();
+            texto.setText("Escuta ativada. Diz \"Luna\" quando quiseres.");
+        }
+        atualizarBotaoEscuta();
     }
 
     private void ouvir() {
